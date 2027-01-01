@@ -1,0 +1,41 @@
+name: Daily Check-in
+
+on:
+  schedule:
+    # 北京时间 08:30 = UTC 00:30
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-checkin
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Record daily check-in
+        env:
+          TZ: Asia/Shanghai
+        run: |
+          DAY="$(date +%Y-%m-%d)"
+          NOW="$(date +'%Y-%m-%d %H:%M:%S %Z')"
+          mkdir -p logs
+          echo "$DAY  $NOW  daily check-in" >> "logs/${DAY:0:7}.log"
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add logs
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: daily check-in $DAY"
+            git push
+          fi
